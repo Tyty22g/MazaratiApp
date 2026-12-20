@@ -25,15 +25,33 @@ object PrayerTimeCalculator {
         CityLocation("النجف الأشرف", 31.9960, 44.3148, 3.0),
         CityLocation("كربلاء المقدسة", 32.6160, 44.0249, 3.0),
         CityLocation("بغداد", 33.3152, 44.3661, 3.0),
-        CityLocation("الكاظمية", 33.3789, 44.3375, 3.0),
-        CityLocation("سامراء", 34.1959, 43.8741, 3.0),
         CityLocation("البصرة", 30.5085, 47.7804, 3.0),
-        CityLocation("الموصل", 36.3489, 43.1577, 3.0),
+        CityLocation("نينوى (الموصل)", 36.3489, 43.1577, 3.0),
+        CityLocation("أربيل", 36.1911, 44.0092, 3.0),
+        CityLocation("السليمانية", 35.5613, 45.4309, 3.0),
+        CityLocation("دهوك", 36.8669, 42.9503, 3.0),
+        CityLocation("كركوك", 35.4681, 44.3922, 3.0),
+        CityLocation("بابل (الحلة)", 32.4637, 44.4196, 3.0),
+        CityLocation("الأنبار (الرمادي)", 33.4258, 43.2992, 3.0),
+        CityLocation("ديالى (بعقوبة)", 33.7481, 44.6436, 3.0),
+        CityLocation("واسط (الكوت)", 32.5128, 45.8182, 3.0),
+        CityLocation("ذي قار (الناصرية)", 31.0439, 46.2573, 3.0),
+        CityLocation("ميسان (العمارة)", 31.8356, 47.1448, 3.0),
+        CityLocation("المثنى (السماوة)", 31.3320, 45.2944, 3.0),
+        CityLocation("القادسية (الديوانية)", 31.9929, 44.9255, 3.0),
+        CityLocation("صلاح الدين (تكريت)", 34.6158, 43.6786, 3.0),
         CityLocation("مكة المكرمة", 21.4225, 39.8262, 3.0),
         CityLocation("المدينة المنورة", 24.4672, 39.6112, 3.0),
         CityLocation("قم المقدسة", 34.6416, 50.8746, 3.5),
         CityLocation("مشهد المقدسة", 36.2605, 59.6168, 3.5)
     )
+
+    fun calculateForDayOffset(city: CityLocation, dayOffset: Int): PrayerTimesResult {
+        val cal = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, dayOffset)
+        }
+        return calculate(city, cal)
+    }
 
     fun calculate(city: CityLocation, calendar: Calendar = Calendar.getInstance()): PrayerTimesResult {
         val year = calendar.get(Calendar.YEAR)
@@ -68,13 +86,13 @@ object PrayerTimeCalculator {
         val midnightTime = fixHour(sunsetTime + (fixHour(fajrTime - sunsetTime)) / 2.0)
 
         return PrayerTimesResult(
-            fajr = formatTime(fajrTime),
-            sunrise = formatTime(sunriseTime),
-            dhuhr = formatTime(dhuhrTime),
-            asr = formatTime(asrTime),
-            maghrib = formatTime(maghribTime),
-            isha = formatTime(ishaTime),
-            midnight = formatTime(midnightTime),
+            fajr = formatTime12h(fajrTime),
+            sunrise = formatTime12h(sunriseTime),
+            dhuhr = formatTime12h(dhuhrTime),
+            asr = formatTime12h(asrTime),
+            maghrib = formatTime12h(maghribTime),
+            isha = formatTime12h(ishaTime),
+            midnight = formatTime12h(midnightTime),
             fajrMinutes = toMinutes(fajrTime),
             dhuhrMinutes = toMinutes(dhuhrTime),
             asrMinutes = toMinutes(asrTime),
@@ -125,10 +143,16 @@ object PrayerTimeCalculator {
         return hours * 60 + mins
     }
 
-    private fun formatTime(time: Double): String {
+    private fun formatTime12h(time: Double): String {
         val fixed = fixHour(time + 0.5 / 60.0)
-        val hours = floor(fixed).toInt()
-        val mins = floor((fixed - hours) * 60.0).toInt()
-        return String.format("%02d:%02d", hours, mins)
+        val hours24 = floor(fixed).toInt()
+        val mins = floor((fixed - hours24) * 60.0).toInt()
+        val period = if (hours24 < 12) "ص" else "م"
+        val hours12 = when {
+            hours24 == 0 -> 12
+            hours24 > 12 -> hours24 - 12
+            else -> hours24
+        }
+        return String.format("%02d:%02d %s", hours12, mins, period)
     }
 }

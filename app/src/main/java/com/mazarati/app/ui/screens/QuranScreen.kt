@@ -1,5 +1,6 @@
 package com.mazarati.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -32,6 +33,7 @@ fun QuranScreen(dbHelper: DatabaseHelper) {
     var fontSize by remember { mutableStateOf(22f) }
 
     if (selectedSurah != null) {
+        BackHandler { selectedSurah = null }
         val surah = selectedSurah!!
         val ayahs = remember(surah.id) { dbHelper.getAyahsForSurah(surah.id) }
 

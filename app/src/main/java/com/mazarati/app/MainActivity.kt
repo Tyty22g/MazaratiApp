@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import com.mazarati.app.data.db.DatabaseHelper
+import com.mazarati.app.data.model.GitHubSyncManager
+import com.mazarati.app.data.model.Shrine
 import com.mazarati.app.notifications.NotificationHelper
 import com.mazarati.app.prayer.PrayerTimeCalculator
 import com.mazarati.app.ui.screens.*
@@ -52,23 +55,37 @@ class MainActivity : ComponentActivity() {
         val initialCity = PrayerTimeCalculator.defaultCities.getOrElse(initialCityIndex) {
             PrayerTimeCalculator.defaultCities.first()
         }
+        val initialDark = prefs.getBoolean("dark_theme", false)
 
         if (prefs.getBoolean("prayer_notifications", true)) {
             NotificationHelper.scheduleDailyPrayerAlarms(this, initialCity)
         }
 
         setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MazaratiTheme {
-                    var currentRoute by remember { mutableStateOf("home") }
-                    var selectedCity by remember { mutableStateOf(initialCity) }
+            var isDarkTheme by remember { mutableStateOf(initialDark) }
+            var currentRoute by remember { mutableStateOf("home") }
+            var selectedCity by remember { mutableStateOf(initialCity) }
+            var remoteShrines by remember { mutableStateOf<List<Shrine>>(emptyList()) }
 
+            LaunchedEffect(Unit) {
+                GitHubSyncManager.reportFirstLaunchLocation(this@MainActivity)
+                GitHubSyncManager.fetchRemoteContent()?.let { (shrines, _, _) ->
+                    remoteShrines = shrines
+                }
+            }
+
+            if (currentRoute != "home") {
+                BackHandler { currentRoute = "home" }
+            }
+
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MazaratiTheme(darkTheme = isDarkTheme) {
                     Scaffold(
                         topBar = {
                             CenterAlignedTopAppBar(
                                 title = {
                                     Text(
-                                        text = "مزاراتنا",
+                                        text = "الكفين - مزاراتنا",
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimary
                                     )
@@ -122,9 +139,19 @@ class MainActivity : ComponentActivity() {
                                 )
                                 "quran" -> QuranScreen(dbHelper = dbHelper)
                                 "duas" -> DuasScreen(dbHelper = dbHelper)
-                                "shrines" -> ShrinesScreen(onOpenDuas = { currentRoute = "duas" })
+                                "shrines" -> ShrinesScreen(
+                                    remoteShrines = remoteShrines,
+                                    onOpenDuas = { currentRoute = "duas" }
+                                )
                                 "media" -> MediaScreen()
-                                "notifications" -> NotificationsScreen(selectedCity = selectedCity)
+                                "notifications" -> NotificationsScreen(
+                                    selectedCity = selectedCity,
+                                    isDarkTheme = isDarkTheme,
+                                    onToggleDarkTheme = { dark ->
+                                        isDarkTheme = dark
+                                        prefs.edit().putBoolean("dark_theme", dark).apply()
+                                    }
+                                )
                             }
                         }
                     }

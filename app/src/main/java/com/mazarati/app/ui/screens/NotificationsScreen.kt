@@ -2,8 +2,11 @@ package com.mazarati.app.ui.screens
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -19,26 +22,34 @@ import com.mazarati.app.notifications.NotificationHelper
 import com.mazarati.app.ui.theme.EmeraldPrimary
 
 @Composable
-fun NotificationsScreen(selectedCity: CityLocation) {
+fun NotificationsScreen(
+    selectedCity: CityLocation,
+    isDarkTheme: Boolean,
+    onToggleDarkTheme: (Boolean) -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("mazarati_prefs", Context.MODE_PRIVATE) }
     var prayerEnabled by remember { mutableStateOf(prefs.getBoolean("prayer_notifications", true)) }
+    var adhanSoundEnabled by remember { mutableStateOf(prefs.getBoolean("adhan_sound_enabled", true)) }
+    var adhanVoice by remember { mutableStateOf(prefs.getInt("adhan_voice_index", 0)) }
     var liveEnabled by remember { mutableStateOf(prefs.getBoolean("live_notifications", true)) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            text = "إعدادات الإشعارات والتنبيهات",
+            text = "الإعدادات والأذان",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = EmeraldPrimary
+            color = MaterialTheme.colorScheme.primary
         )
 
+        // Theme Setting
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -51,11 +62,38 @@ fun NotificationsScreen(selectedCity: CityLocation) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = EmeraldPrimary)
+                    Icon(Icons.Rounded.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text("الوضع الليلي", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("تغيير مظهر التطبيق", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Switch(
+                    checked = isDarkTheme,
+                    onCheckedChange = onToggleDarkTheme
+                )
+            }
+        }
+
+        // Prayer Notifications
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text("تنبيهات مواقيت الصلاة", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("إشعار عند حلول وقت كل صلاة (${selectedCity.nameAr})", fontSize = 12.sp)
+                        Text("إشعار عند حلول وقت كل صلاة (${selectedCity.nameAr})", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Switch(
@@ -71,6 +109,64 @@ fun NotificationsScreen(selectedCity: CityLocation) {
             }
         }
 
+        // Adhan Sound Toggle & Voice Selector
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text("صوت الأذان", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("تشغيل الأذان تلقائياً عند دخول الوقت", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Switch(
+                        checked = adhanSoundEnabled,
+                        onCheckedChange = { checked ->
+                            adhanSoundEnabled = checked
+                            prefs.edit().putBoolean("adhan_sound_enabled", checked).apply()
+                        }
+                    )
+                }
+
+                if (adhanSoundEnabled) {
+                    HorizontalDivider()
+                    Text("اختيار صوت المؤذن", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    listOf("صوت المؤذن الأول (حقيبة المؤمن)", "صوت المؤذن الثاني (حقيبة المؤمن)").forEachIndexed { idx, label ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    adhanVoice = idx
+                                    prefs.edit().putInt("adhan_voice_index", idx).apply()
+                                }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = adhanVoice == idx,
+                                onClick = {
+                                    adhanVoice = idx
+                                    prefs.edit().putInt("adhan_voice_index", idx).apply()
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(label, fontSize = 14.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Live Notifications
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -83,11 +179,11 @@ fun NotificationsScreen(selectedCity: CityLocation) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.LiveTv, contentDescription = null, tint = EmeraldPrimary)
+                    Icon(Icons.Rounded.LiveTv, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text("تنبيهات البث المباشر", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("إشعار عند بدء بث مباشر أو فيديو جديد", fontSize = 12.sp)
+                        Text("إشعار عند بدء بث مباشر أو فيديو جديد", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Switch(
@@ -105,8 +201,8 @@ fun NotificationsScreen(selectedCity: CityLocation) {
                 NotificationHelper.showNotification(
                     context = context,
                     id = 999,
-                    title = "تطبيق مزاراتنا",
-                    body = "نظام الإشعارات يعمل بنجاح لمدينة ${selectedCity.nameAr}"
+                    title = "تطبيق الكفين - مزاراتنا",
+                    body = "نظام الإشعارات والأذان يعمل بنجاح لمدينة ${selectedCity.nameAr}"
                 )
             },
             modifier = Modifier.fillMaxWidth(),

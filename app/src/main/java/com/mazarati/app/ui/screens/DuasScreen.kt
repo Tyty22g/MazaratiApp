@@ -1,7 +1,9 @@
 package com.mazarati.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,10 +29,14 @@ import com.mazarati.app.ui.theme.GoldAccent
 fun DuasScreen(dbHelper: DatabaseHelper) {
     val scripts = remember { dbHelper.getAllScripts() }
     var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("الكل") }
     var selectedScript by remember { mutableStateOf<DuaScript?>(null) }
     var fontSize by remember { mutableStateOf(20f) }
 
+    val categories = listOf("الكل", "أدعية", "زيارات", "مناجاة", "تعقيبات", "أعمال")
+
     if (selectedScript != null) {
+        BackHandler { selectedScript = null }
         val script = selectedScript!!
         Column(
             modifier = Modifier
@@ -96,11 +102,21 @@ fun DuasScreen(dbHelper: DatabaseHelper) {
             }
         }
     } else {
-        val filtered = remember(searchQuery, scripts) {
-            if (searchQuery.isBlank()) scripts
-            else scripts.filter {
-                it.title.contains(searchQuery, ignoreCase = true) ||
-                    it.content.contains(searchQuery, ignoreCase = true)
+        val filtered = remember(searchQuery, selectedCategory, scripts) {
+            scripts.filter { item ->
+                val matchesCat = when (selectedCategory) {
+                    "الكل" -> true
+                    "أدعية" -> item.title.contains("دعاء") || item.type.contains("dua", true)
+                    "زيارات" -> item.title.contains("زيارة") || item.type.contains("ziyar", true)
+                    "مناجاة" -> item.title.contains("مناجاة")
+                    "تعقيبات" -> item.title.contains("تعقيب")
+                    "أعمال" -> item.title.contains("أعمال") || item.title.contains("ليلة")
+                    else -> true
+                }
+                val matchesQuery = searchQuery.isBlank() ||
+                    item.title.contains(searchQuery, ignoreCase = true) ||
+                    item.content.contains(searchQuery, ignoreCase = true)
+                matchesCat && matchesQuery
             }
         }
 
@@ -119,6 +135,23 @@ fun DuasScreen(dbHelper: DatabaseHelper) {
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categories.forEach { cat ->
+                    FilterChip(
+                        selected = selectedCategory == cat,
+                        onClick = { selectedCategory = cat },
+                        label = { Text(cat, fontSize = 12.sp) }
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
 

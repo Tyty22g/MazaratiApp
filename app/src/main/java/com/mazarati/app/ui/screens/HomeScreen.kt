@@ -24,6 +24,9 @@ import com.mazarati.app.prayer.PrayerTimeCalculator
 import com.mazarati.app.ui.theme.EmeraldPrimary
 import com.mazarati.app.ui.theme.EmeraldSecondary
 import com.mazarati.app.ui.theme.GoldAccent
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -31,7 +34,10 @@ fun HomeScreen(
     onCitySelected: (CityLocation) -> Unit,
     onNavigate: (String) -> Unit
 ) {
-    val prayerTimes = remember(selectedCity) { PrayerTimeCalculator.calculate(selectedCity) }
+    var selectedDayTab by remember { mutableStateOf(0) } // 0=اليوم, 1=غداً, 2=الأسبوع
+    val prayerTimes = remember(selectedCity, selectedDayTab) {
+        PrayerTimeCalculator.calculateForDayOffset(selectedCity, if (selectedDayTab == 1) 1 else 0)
+    }
     var showCityDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -94,34 +100,88 @@ fun HomeScreen(
 
                             IconButton(onClick = { onNavigate("notifications") }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.NotificationsActive,
-                                    contentDescription = "الإشعارات",
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = "الإعدادات",
                                     tint = GoldAccent
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = "مواقيت الصلاة اليوم",
-                            color = GoldAccent,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-
                         Spacer(modifier = Modifier.height(12.dp))
 
+                        // Day selector: اليوم / غداً / الأسبوع
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            PrayerTimeItem("الفجر", prayerTimes.fajr)
-                            PrayerTimeItem("الشروق", prayerTimes.sunrise)
-                            PrayerTimeItem("الظهر", prayerTimes.dhuhr)
-                            PrayerTimeItem("العصر", prayerTimes.asr)
-                            PrayerTimeItem("المغرب", prayerTimes.maghrib)
-                            PrayerTimeItem("العشاء", prayerTimes.isha)
+                            listOf("اليوم", "غداً", "هذا الأسبوع").forEachIndexed { idx, label ->
+                                val active = selectedDayTab == idx
+                                Surface(
+                                    color = if (active) GoldAccent else Color.White.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.clickable { selectedDayTab = idx }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (active) EmeraldPrimary else Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        if (selectedDayTab < 2) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    PrayerTimeItem("الفجر", prayerTimes.fajr)
+                                    PrayerTimeItem("الشروق", prayerTimes.sunrise)
+                                    PrayerTimeItem("الظهر", prayerTimes.dhuhr)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    PrayerTimeItem("العصر", prayerTimes.asr)
+                                    PrayerTimeItem("المغرب", prayerTimes.maghrib)
+                                    PrayerTimeItem("العشاء", prayerTimes.isha)
+                                }
+                            }
+                        } else {
+                            // 7-day weekly schedule
+                            val dayFormat = remember { SimpleDateFormat("EEEE dd/MM", Locale("ar")) }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for (offset in 0..6) {
+                                    val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }
+                                    val res = PrayerTimeCalculator.calculate(selectedCity, cal)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color.White.copy(alpha = 0.08f))
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = dayFormat.format(cal.time),
+                                            color = GoldAccent,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "فجر ${res.fajr} | ظهر ${res.dhuhr} | مغرب ${res.maghrib}",
+                                            color = Color.White,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -154,7 +214,7 @@ fun HomeScreen(
                     )
                     QuickActionCard(
                         title = "الأدعية والزيارات",
-                        subtitle = "مكتبة شاملة",
+                        subtitle = "مكتبة مقسمة",
                         icon = Icons.Rounded.AutoStories,
                         modifier = Modifier.weight(1f),
                         onClick = { onNavigate("duas") }
@@ -191,9 +251,9 @@ fun HomeScreen(
                         onClick = { onNavigate("media") }
                     )
                     QuickActionCard(
-                        title = "نظام الإشعارات",
-                        subtitle = "تنبيهات الأذان",
-                        icon = Icons.Rounded.Notifications,
+                        title = "الإعدادات والأذان",
+                        subtitle = "الثيم والصوت",
+                        icon = Icons.Rounded.Tune,
                         modifier = Modifier.weight(1f),
                         onClick = { onNavigate("notifications") }
                     )
@@ -205,9 +265,9 @@ fun HomeScreen(
     if (showCityDialog) {
         AlertDialog(
             onDismissRequest = { showCityDialog = false },
-            title = { Text("اختر المدينة", fontWeight = FontWeight.Bold) },
+            title = { Text("اختر المحافظة أو المدينة", fontWeight = FontWeight.Bold) },
             text = {
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
                     items(PrayerTimeCalculator.defaultCities.size) { index ->
                         val city = PrayerTimeCalculator.defaultCities[index]
                         Row(
@@ -246,16 +306,22 @@ fun HomeScreen(
 
 @Composable
 private fun PrayerTimeItem(name: String, time: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
         Text(
             text = name,
-            color = Color.White.copy(alpha = 0.8f),
-            fontSize = 11.sp
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = time,
-            color = Color.White,
+            color = GoldAccent,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp
         )
