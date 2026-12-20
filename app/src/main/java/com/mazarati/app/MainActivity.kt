@@ -1,0 +1,140 @@
+package com.mazarati.app
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.content.ContextCompat
+import com.mazarati.app.data.db.DatabaseHelper
+import com.mazarati.app.notifications.NotificationHelper
+import com.mazarati.app.prayer.PrayerTimeCalculator
+import com.mazarati.app.ui.screens.*
+import com.mazarati.app.ui.theme.EmeraldPrimary
+import com.mazarati.app.ui.theme.GoldAccent
+import com.mazarati.app.ui.theme.MazaratiTheme
+
+class MainActivity : ComponentActivity() {
+
+    private val requestPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        NotificationHelper.createChannels(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        val dbHelper = DatabaseHelper(this)
+        val prefs = getSharedPreferences("mazarati_prefs", Context.MODE_PRIVATE)
+        val initialCityIndex = prefs.getInt("selected_city_index", 0)
+        val initialCity = PrayerTimeCalculator.defaultCities.getOrElse(initialCityIndex) {
+            PrayerTimeCalculator.defaultCities.first()
+        }
+
+        if (prefs.getBoolean("prayer_notifications", true)) {
+            NotificationHelper.scheduleDailyPrayerAlarms(this, initialCity)
+        }
+
+        setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MazaratiTheme {
+                    var currentRoute by remember { mutableStateOf("home") }
+                    var selectedCity by remember { mutableStateOf(initialCity) }
+
+                    Scaffold(
+                        topBar = {
+                            CenterAlignedTopAppBar(
+                                title = {
+                                    Text(
+                                        text = "مزاراتنا",
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                },
+                                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                                    containerColor = EmeraldPrimary
+                                )
+                            )
+                        },
+                        bottomBar = {
+                            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                                val items = listOf(
+                                    NavItem("home", "الرئيسية", Icons.Rounded.Home),
+                                    NavItem("quran", "القرآن", Icons.Rounded.MenuBook),
+                                    NavItem("shrines", "مزاراتنا", Icons.Rounded.Mosque),
+                                    NavItem("duas", "الأدعية", Icons.Rounded.AutoStories),
+                                    NavItem("media", "البثوث", Icons.Rounded.LiveTv)
+                                )
+                                items.forEach { item ->
+                                    NavigationBarItem(
+                                        selected = currentRoute == item.route,
+                                        onClick = { currentRoute = item.route },
+                                        icon = {
+                                            Icon(
+                                                imageVector = item.icon,
+                                                contentDescription = item.label
+                                            )
+                                        },
+                                        label = { Text(item.label) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = EmeraldPrimary,
+                                            selectedTextColor = EmeraldPrimary,
+                                            indicatorColor = GoldAccent.copy(alpha = 0.25f)
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    ) { innerPadding ->
+                        Box(modifier = Modifier.padding(innerPadding)) {
+                            when (currentRoute) {
+                                "home" -> HomeScreen(
+                                    selectedCity = selectedCity,
+                                    onCitySelected = { city ->
+                                        selectedCity = city
+                                        val idx = PrayerTimeCalculator.defaultCities.indexOf(city)
+                                        prefs.edit().putInt("selected_city_index", idx).apply()
+                                        NotificationHelper.scheduleDailyPrayerAlarms(this@MainActivity, city)
+                                    },
+                                    onNavigate = { route -> currentRoute = route }
+                                )
+                                "quran" -> QuranScreen(dbHelper = dbHelper)
+                                "duas" -> DuasScreen(dbHelper = dbHelper)
+                                "shrines" -> ShrinesScreen(onOpenDuas = { currentRoute = "duas" })
+                                "media" -> MediaScreen()
+                                "notifications" -> NotificationsScreen(selectedCity = selectedCity)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class NavItem(
+    val route: String,
+    val label: String,
+    val icon: ImageVector
+)
