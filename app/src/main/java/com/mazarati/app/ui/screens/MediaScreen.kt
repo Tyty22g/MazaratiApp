@@ -28,7 +28,7 @@ import com.mazarati.app.ui.theme.GoldAccent
 fun MediaScreen() {
     val context = LocalContext.current
     var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("البثوث المباشرة", "فيديوهات يوتيوب")
+    val tabs = listOf("البثوث المباشرة", "فيديوهات يوتيوب", "مواقعنا")
 
     Column(
         modifier = Modifier
@@ -47,7 +47,11 @@ fun MediaScreen() {
                     text = { Text(title, fontWeight = FontWeight.Bold) },
                     icon = {
                         Icon(
-                            imageVector = if (index == 0) Icons.Rounded.LiveTv else Icons.Rounded.PlayCircle,
+                            imageVector = when (index) {
+                                0 -> Icons.Rounded.LiveTv
+                                1 -> Icons.Rounded.PlayCircle
+                                else -> Icons.Rounded.Language
+                            },
                             contentDescription = null
                         )
                     }
@@ -121,7 +125,7 @@ fun MediaScreen() {
                     }
                 }
             }
-        } else {
+        } else if (selectedTab == 1) {
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -177,6 +181,42 @@ fun MediaScreen() {
                                 contentDescription = null,
                                 tint = GoldAccent
                             )
+                        }
+                    }
+                }
+            }
+        } else {
+            val links = listOf(
+                Triple("قناة الكفين على يوتيوب", "https://www.youtube.com", Icons.Rounded.PlayCircle),
+                Triple("صفحة فيسبوك الرسمية", "https://www.facebook.com", Icons.Rounded.Public),
+                Triple("قناة التليجرام الرسمية", "https://t.me", Icons.Rounded.Send),
+                Triple("حساب إنستغرام", "https://www.instagram.com", Icons.Rounded.PhotoCamera),
+                Triple("الموقع الإلكتروني الرسمي", "https://alkafeel.net", Icons.Rounded.Language)
+            )
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(links) { (title, url, icon) ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(icon, contentDescription = null, tint = EmeraldPrimary, modifier = Modifier.size(28.dp))
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = GoldAccent)
                         }
                     }
                 }

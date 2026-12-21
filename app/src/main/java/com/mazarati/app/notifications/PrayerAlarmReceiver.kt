@@ -42,5 +42,12 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             body = "حسب التوقيت المحلي لمدينة $cityName",
             channelId = NotificationHelper.CHANNEL_PRAYER
         )
+
+        // Reschedule for tomorrow
+        val cityIndex = prefs.getInt("selected_city_index", 0)
+        val city = com.mazarati.app.prayer.PrayerTimeCalculator.defaultCities.getOrElse(cityIndex) {
+            com.mazarati.app.prayer.PrayerTimeCalculator.defaultCities.first()
+        }
+        NotificationHelper.scheduleDailyPrayerAlarms(context, city)
     }
 }
