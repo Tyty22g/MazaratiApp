@@ -199,19 +199,19 @@ fun NotificationsScreen(
 
         Button(
             onClick = {
-                NotificationHelper.showNotification(
-                    context = context,
-                    id = 999,
-                    title = "تطبيق الكفين - مزاراتنا",
-                    body = "نظام الإشعارات والأذان يعمل بنجاح لمدينة ${selectedCity.nameAr}"
-                )
+                val intent = android.content.Intent(context, PrayerAlarmReceiver::class.java).apply {
+                    putExtra("prayer_name", "الأذان التجريبي")
+                    putExtra("city_name", selectedCity.nameAr)
+                    putExtra("notif_id", 999)
+                }
+                context.sendBroadcast(intent)
             },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         ) {
             Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("تجربة إرسال إشعار الآن")
+            Text("تجربة إرسال إشعار وصوت الأذان الآن")
         }
     }
 }

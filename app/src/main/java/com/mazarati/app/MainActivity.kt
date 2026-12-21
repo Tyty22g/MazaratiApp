@@ -216,8 +216,12 @@ class MainActivity : ComponentActivity() {
                                     onOpenPrayerTimes = {
                                         openPrayerDetail = true
                                         currentRoute = "home"
-                                    }
+                                    },
+                                    onOpenQibla = { currentRoute = "qibla" },
+                                    onOpenTasbih = { currentRoute = "tasbih" }
                                 )
+                                "qibla" -> QiblaScreen(selectedCity = selectedCity)
+                                "tasbih" -> TasbihScreen()
                                 "quran" -> QuranScreen(dbHelper = dbHelper)
                                 "duas" -> DuasScreen(dbHelper = dbHelper, initialCategory = duasCategory)
                                 "shrines" -> ShrinesScreen(

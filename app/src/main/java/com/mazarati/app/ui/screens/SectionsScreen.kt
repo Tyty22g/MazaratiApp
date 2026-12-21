@@ -26,7 +26,9 @@ fun SectionsScreen(
     onOpenDuasCategory: (String) -> Unit,
     onOpenShrines: () -> Unit,
     onOpenMedia: () -> Unit,
-    onOpenPrayerTimes: () -> Unit
+    onOpenPrayerTimes: () -> Unit,
+    onOpenQibla: () -> Unit,
+    onOpenTasbih: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -55,9 +57,14 @@ fun SectionsScreen(
         SectionGroupTitle("الخدمات والمناسبات")
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             SectionCircleItem("أوقات الصلاة", Icons.Rounded.Schedule, Color(0xFFEAEAD0), Color(0xFF5C5926), Modifier.weight(1f), onOpenPrayerTimes)
+            SectionCircleItem("اتجاه القبلة", Icons.Rounded.Explore, Color(0xFFE4D8EC), Color(0xFF5D3A7A), Modifier.weight(1f), onOpenQibla)
+            SectionCircleItem("المسبحة", Icons.Rounded.TouchApp, Color(0xFFD2EBD9), Color(0xFF1F6E43), Modifier.weight(1f), onOpenTasbih)
             SectionCircleItem("أعمال شعبان", Icons.Rounded.Star, Color(0xFFEADCD2), Color(0xFF6B4C35), Modifier.weight(1f)) { onOpenDuasCategory("أعمال شعبان") }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             SectionCircleItem("الحجة والقعدة", Icons.Rounded.LocationCity, Color(0xFFD2EBD9), Color(0xFF1F6E43), Modifier.weight(1f)) { onOpenDuasCategory("ذي القعدة والحجة") }
             SectionCircleItem("محرم وصفر", Icons.Rounded.MenuBook, Color(0xFFEED9DF), Color(0xFF7D3B50), Modifier.weight(1f)) { onOpenDuasCategory("محرم وصفر") }
+            Spacer(Modifier.weight(2f))
         }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)

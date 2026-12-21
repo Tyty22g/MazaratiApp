@@ -226,10 +226,11 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     QuickPill("القرآن الكريم", Icons.Rounded.MenuBook) { onNavigate("quran") }
+                    QuickPill("المسبحة", Icons.Rounded.TouchApp) { onNavigate("tasbih") }
+                    QuickPill("القبلة", Icons.Rounded.Explore) { onNavigate("qibla") }
                     QuickPill("الأدعية", Icons.Rounded.AutoStories) { onNavigate("duas") }
                     QuickPill("مزاراتنا", Icons.Rounded.Mosque) { onNavigate("shrines") }
                     QuickPill("البث المباشر", Icons.Rounded.LiveTv) { onNavigate("media") }
-                    QuickPill("الأقسام", Icons.Rounded.GridView) { onNavigate("sections") }
                 }
             }
 
