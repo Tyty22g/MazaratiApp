@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mazarati.app.data.model.CityLocation
 import com.mazarati.app.notifications.NotificationHelper
+import com.mazarati.app.notifications.PrayerAlarmReceiver
 import com.mazarati.app.ui.theme.EmeraldPrimary
 
 @Composable
@@ -139,8 +140,8 @@ fun NotificationsScreen(
 
                 if (adhanSoundEnabled) {
                     HorizontalDivider()
-                    Text("اختيار صوت المؤذن", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    listOf("صوت المؤذن الأول (حقيبة المؤمن)", "صوت المؤذن الثاني (حقيبة المؤمن)").forEachIndexed { idx, label ->
+                    Text("اختيار صوت المؤذن (من حقيبة المؤمن)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    PrayerAlarmReceiver.azanNames.forEachIndexed { idx, label ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

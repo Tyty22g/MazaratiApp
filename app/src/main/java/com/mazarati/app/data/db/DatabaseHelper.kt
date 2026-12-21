@@ -92,7 +92,7 @@ class DatabaseHelper(private val context: Context) {
                 while (c.moveToNext()) {
                     val title = c.getString(1) ?: continue
                     val content = c.getString(2) ?: ""
-                    val type = c.getString(3) ?: "أدعية"
+                    val type = c.getString(3) ?: "dua"
                     val yt = c.getString(4)
                     if (title.isNotBlank() && content.isNotBlank()) {
                         list.add(
@@ -107,7 +107,48 @@ class DatabaseHelper(private val context: Context) {
                     }
                 }
             }
+
+            // Also load Ramadan deeds grouped by day from deeds_content_list
+            val deedsCursor = it.rawQuery(
+                "SELECT id, title, text, month, day FROM deeds_content_list WHERE text IS NOT NULL AND text != '' ORDER BY month ASC, day ASC, id ASC",
+                null
+            )
+            deedsCursor.use { c ->
+                while (c.moveToNext()) {
+                    val id = 10000 + c.getInt(0)
+                    val title = c.getString(1) ?: ""
+                    val text = c.getString(2) ?: ""
+                    val day = c.getInt(4)
+                    val displayTitle = if (day == 0) {
+                        if (title.isNotBlank()) "أعمال عامة: $title" else "من الأعمال العامة لشهر رمضان"
+                    } else {
+                        if (title.isNotBlank()) "اليوم $day: $title" else "أعمال اليوم $day من شهر رمضان"
+                    }
+                    list.add(
+                        DuaScript(
+                            id = id,
+                            title = displayTitle,
+                            content = text,
+                            type = "ramadan_day_$day"
+                        )
+                    )
+                }
+            }
         }
         return list
+    }
+
+    fun getTodayEvent(): String? {
+        val db = openReadOnly("database.db")
+        db.use {
+            val cursor = it.rawQuery(
+                "SELECT event FROM calendar_events WHERE event IS NOT NULL AND event != '' ORDER BY RANDOM() LIMIT 1",
+                null
+            )
+            cursor.use { c ->
+                if (c.moveToFirst()) return c.getString(0)
+            }
+        }
+        return null
     }
 }

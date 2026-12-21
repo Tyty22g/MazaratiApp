@@ -22,18 +22,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mazarati.app.data.db.DatabaseHelper
 import com.mazarati.app.data.model.DuaScript
+import com.mazarati.app.ui.theme.EmeraldDeep
 import com.mazarati.app.ui.theme.EmeraldPrimary
 import com.mazarati.app.ui.theme.GoldAccent
 
 @Composable
-fun DuasScreen(dbHelper: DatabaseHelper) {
+fun DuasScreen(
+    dbHelper: DatabaseHelper,
+    initialCategory: String = "الأدعية"
+) {
     val scripts = remember { dbHelper.getAllScripts() }
     var searchQuery by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("الكل") }
+    var selectedCategory by remember { mutableStateOf(initialCategory) }
     var selectedScript by remember { mutableStateOf<DuaScript?>(null) }
     var fontSize by remember { mutableStateOf(20f) }
 
-    val categories = listOf("الكل", "أدعية", "زيارات", "مناجاة", "تعقيبات", "أعمال")
+    val categories = listOf(
+        "الأدعية",
+        "الزيارات",
+        "المناجاة",
+        "تعقيبات الصلاة",
+        "أعمال الأيام",
+        "أعمال رمضان",
+        "أعمال رجب",
+        "أعمال شعبان",
+        "ذي القعدة والحجة",
+        "محرم وصفر",
+        "الصلوات المستحبة"
+    )
 
     if (selectedScript != null) {
         BackHandler { selectedScript = null }
@@ -43,7 +59,7 @@ fun DuasScreen(dbHelper: DatabaseHelper) {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            Surface(color = EmeraldPrimary, shadowElevation = 4.dp) {
+            Surface(color = EmeraldDeep, shadowElevation = 4.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -105,12 +121,17 @@ fun DuasScreen(dbHelper: DatabaseHelper) {
         val filtered = remember(searchQuery, selectedCategory, scripts) {
             scripts.filter { item ->
                 val matchesCat = when (selectedCategory) {
-                    "الكل" -> true
-                    "أدعية" -> item.title.contains("دعاء") || item.type.contains("dua", true)
-                    "زيارات" -> item.title.contains("زيارة") || item.type.contains("ziyar", true)
-                    "مناجاة" -> item.title.contains("مناجاة")
-                    "تعقيبات" -> item.title.contains("تعقيب")
-                    "أعمال" -> item.title.contains("أعمال") || item.title.contains("ليلة")
+                    "الأدعية" -> item.type == "dua"
+                    "الزيارات" -> item.type == "zyarat"
+                    "المناجاة" -> item.type == "monajat"
+                    "تعقيبات الصلاة" -> item.type == "taqeebat"
+                    "الصلوات المستحبة" -> item.type == "sallats"
+                    "أعمال الأيام" -> item.type.startsWith("days") || item.type == "weekly_night_dua"
+                    "أعمال رمضان" -> item.type.startsWith("ramadan_day_")
+                    "أعمال رجب" -> item.type == "rajab"
+                    "أعمال شعبان" -> item.type == "shaban"
+                    "ذي القعدة والحجة" -> item.type == "dhulqadah" || item.type == "dhualhijjah"
+                    "محرم وصفر" -> item.type == "muharram" || item.type == "safar" || item.type == "rabiulawal" || item.type == "shawwal"
                     else -> true
                 }
                 val matchesQuery = searchQuery.isBlank() ||
@@ -129,7 +150,7 @@ fun DuasScreen(dbHelper: DatabaseHelper) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("ابحث في الأدعية والزيارات...") },
+                placeholder = { Text("ابحث في $selectedCategory...") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),

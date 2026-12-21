@@ -9,6 +9,7 @@ data class PrayerTimesResult(
     val sunrise: String,
     val dhuhr: String,
     val asr: String,
+    val sunset: String,
     val maghrib: String,
     val isha: String,
     val midnight: String,
@@ -25,13 +26,14 @@ object PrayerTimeCalculator {
         CityLocation("النجف الأشرف", 31.9960, 44.3148, 3.0),
         CityLocation("كربلاء المقدسة", 32.6160, 44.0249, 3.0),
         CityLocation("بغداد", 33.3152, 44.3661, 3.0),
+        CityLocation("بابل (الحلة)", 32.4637, 44.4196, 3.0),
+        CityLocation("الهاشمية (بابل)", 32.3690, 44.6660, 3.0),
         CityLocation("البصرة", 30.5085, 47.7804, 3.0),
         CityLocation("نينوى (الموصل)", 36.3489, 43.1577, 3.0),
         CityLocation("أربيل", 36.1911, 44.0092, 3.0),
         CityLocation("السليمانية", 35.5613, 45.4309, 3.0),
         CityLocation("دهوك", 36.8669, 42.9503, 3.0),
         CityLocation("كركوك", 35.4681, 44.3922, 3.0),
-        CityLocation("بابل (الحلة)", 32.4637, 44.4196, 3.0),
         CityLocation("الأنبار (الرمادي)", 33.4258, 43.2992, 3.0),
         CityLocation("ديالى (بعقوبة)", 33.7481, 44.6436, 3.0),
         CityLocation("واسط (الكوت)", 32.5128, 45.8182, 3.0),
@@ -60,8 +62,8 @@ object PrayerTimeCalculator {
 
         val jd = julianDate(year, month, day) - city.longitude / (15.0 * 24.0)
 
-        // Jafari (Shia Ithna-Ashari) angles: Fajr 16°, Maghrib 4°, Isha 14°
-        val fajrAngle = 16.0
+        // Exact Haqibat Al-Mu'min / Iraqi Jafari angles: Fajr 18.0°, Maghrib 4.0°, Isha 14.0°
+        val fajrAngle = 18.0
         val maghribAngle = 4.0
         val ishaAngle = 14.0
 
@@ -90,6 +92,7 @@ object PrayerTimeCalculator {
             sunrise = formatTime12h(sunriseTime),
             dhuhr = formatTime12h(dhuhrTime),
             asr = formatTime12h(asrTime),
+            sunset = formatTime12h(sunsetTime),
             maghrib = formatTime12h(maghribTime),
             isha = formatTime12h(ishaTime),
             midnight = formatTime12h(midnightTime),
@@ -99,6 +102,19 @@ object PrayerTimeCalculator {
             maghribMinutes = toMinutes(maghribTime),
             ishaMinutes = toMinutes(ishaTime)
         )
+    }
+
+    fun getNextPrayer(times: PrayerTimesResult): Pair<String, String> {
+        val now = Calendar.getInstance()
+        val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        return when {
+            nowMinutes < times.fajrMinutes -> "صلاة الفجر" to times.fajr
+            nowMinutes < times.dhuhrMinutes -> "صلاة الظهر" to times.dhuhr
+            nowMinutes < times.asrMinutes -> "صلاة العصر" to times.asr
+            nowMinutes < times.maghribMinutes -> "صلاة المغرب" to times.maghrib
+            nowMinutes < times.ishaMinutes -> "صلاة العشاء" to times.isha
+            else -> "صلاة الفجر" to times.fajr
+        }
     }
 
     private fun sunAngleTime(angle: Double, lat: Double, decl: Double): Double {

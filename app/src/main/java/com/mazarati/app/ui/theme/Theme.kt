@@ -6,44 +6,47 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val EmeraldPrimary = Color(0xFF0D3B2E)
+val EmeraldPrimary = Color(0xFF2E9E5B)
+val EmeraldDeep = Color(0xFF0D3B2E)
 val EmeraldSecondary = Color(0xFF145240)
 val GoldAccent = Color(0xFFD4AF37)
-val CreamBackground = Color(0xFFF7F5EE)
-val CardSurface = Color(0xFFFFFFFF)
-val TextPrimary = Color(0xFF1A1C1A)
-val TextSecondary = Color(0xFF5A635E)
+val CreamBackground = Color(0xFFF5F6F4)
+val CardSurfaceLight = Color(0xFFFFFFFF)
+val DarkBackground = Color(0xFF121614)
+val DarkSurface = Color(0xFF1B211E)
+val DarkSurfaceVariant = Color(0xFF242B27)
 
 private val LightColors = lightColorScheme(
-    primary = EmeraldPrimary,
+    primary = EmeraldDeep,
     onPrimary = Color.White,
     secondary = GoldAccent,
-    onSecondary = EmeraldPrimary,
-    tertiary = EmeraldSecondary,
+    onSecondary = EmeraldDeep,
+    tertiary = EmeraldPrimary,
     background = CreamBackground,
-    onBackground = TextPrimary,
-    surface = CardSurface,
-    onSurface = TextPrimary,
-    surfaceVariant = Color(0xFFEAE6D8),
-    onSurfaceVariant = TextSecondary
+    onBackground = Color(0xFF181C19),
+    surface = CardSurfaceLight,
+    onSurface = Color(0xFF181C19),
+    surfaceVariant = Color(0xFFE7EBE8),
+    onSurfaceVariant = Color(0xFF5A635E)
 )
 
 private val DarkColors = darkColorScheme(
-    primary = GoldAccent,
-    onPrimary = EmeraldPrimary,
-    secondary = EmeraldSecondary,
-    onSecondary = Color.White,
-    background = Color(0xFF0B1914),
-    onBackground = Color(0xFFF0EDE4),
-    surface = Color(0xFF12261F),
-    onSurface = Color(0xFFF0EDE4),
-    surfaceVariant = Color(0xFF1A352C),
-    onSurfaceVariant = Color(0xFFB5C2BC)
+    primary = EmeraldPrimary,
+    onPrimary = Color.White,
+    secondary = GoldAccent,
+    onSecondary = Color(0xFF121614),
+    tertiary = EmeraldSecondary,
+    background = DarkBackground,
+    onBackground = Color(0xFFF2F4F2),
+    surface = DarkSurface,
+    onSurface = Color(0xFFF2F4F2),
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = Color(0xFFA0ACA5)
 )
 
 @Composable
 fun MazaratiTheme(
-    darkTheme: Boolean = false,
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
     MaterialTheme(

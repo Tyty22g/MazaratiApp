@@ -64,12 +64,13 @@ class MainActivity : ComponentActivity() {
         }
 
         val dbHelper = DatabaseHelper(this)
+        val todayEvent = dbHelper.getTodayEvent()
         val prefs = getSharedPreferences("mazarati_prefs", Context.MODE_PRIVATE)
         val initialCityIndex = prefs.getInt("selected_city_index", 0)
         val initialCity = PrayerTimeCalculator.defaultCities.getOrElse(initialCityIndex) {
             PrayerTimeCalculator.defaultCities.first()
         }
-        val initialDark = prefs.getBoolean("dark_theme", false)
+        val initialDark = prefs.getBoolean("dark_theme", true)
 
         if (prefs.getBoolean("prayer_notifications", true)) {
             NotificationHelper.scheduleDailyPrayerAlarms(this, initialCity)
@@ -86,6 +87,8 @@ class MainActivity : ComponentActivity() {
             var showSplash by remember { mutableStateOf(true) }
             var isDarkTheme by remember { mutableStateOf(initialDark) }
             var currentRoute by remember { mutableStateOf("home") }
+            var duasCategory by remember { mutableStateOf("الأدعية") }
+            var openPrayerDetail by remember { mutableStateOf(false) }
             var selectedCity by remember { mutableStateOf(initialCity) }
             var remoteShrines by remember { mutableStateOf<List<Shrine>>(emptyList()) }
 
@@ -157,15 +160,17 @@ class MainActivity : ComponentActivity() {
                             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                                 val items = listOf(
                                     NavItem("home", "الرئيسية", Icons.Rounded.Home),
-                                    NavItem("quran", "القرآن", Icons.Rounded.MenuBook),
+                                    NavItem("sections", "الأقسام", Icons.Rounded.GridView),
                                     NavItem("shrines", "مزاراتنا", Icons.Rounded.Mosque),
-                                    NavItem("duas", "الأدعية", Icons.Rounded.AutoStories),
-                                    NavItem("media", "البثوث", Icons.Rounded.LiveTv)
+                                    NavItem("notifications", "الإعدادات", Icons.Rounded.Settings)
                                 )
                                 items.forEach { item ->
                                     NavigationBarItem(
                                         selected = currentRoute == item.route,
-                                        onClick = { currentRoute = item.route },
+                                        onClick = {
+                                            openPrayerDetail = false
+                                            currentRoute = item.route
+                                        },
                                         icon = {
                                             Icon(
                                                 imageVector = item.icon,
@@ -187,19 +192,40 @@ class MainActivity : ComponentActivity() {
                             when (currentRoute) {
                                 "home" -> HomeScreen(
                                     selectedCity = selectedCity,
+                                    todayEvent = todayEvent,
+                                    showPrayerDetailInitially = openPrayerDetail,
                                     onCitySelected = { city ->
                                         selectedCity = city
                                         val idx = PrayerTimeCalculator.defaultCities.indexOf(city)
                                         prefs.edit().putInt("selected_city_index", idx).apply()
                                         NotificationHelper.scheduleDailyPrayerAlarms(this@MainActivity, city)
                                     },
-                                    onNavigate = { route -> currentRoute = route }
+                                    onNavigate = { route ->
+                                        openPrayerDetail = false
+                                        currentRoute = route
+                                    }
+                                )
+                                "sections" -> SectionsScreen(
+                                    onOpenQuran = { currentRoute = "quran" },
+                                    onOpenDuasCategory = { cat ->
+                                        duasCategory = cat
+                                        currentRoute = "duas"
+                                    },
+                                    onOpenShrines = { currentRoute = "shrines" },
+                                    onOpenMedia = { currentRoute = "media" },
+                                    onOpenPrayerTimes = {
+                                        openPrayerDetail = true
+                                        currentRoute = "home"
+                                    }
                                 )
                                 "quran" -> QuranScreen(dbHelper = dbHelper)
-                                "duas" -> DuasScreen(dbHelper = dbHelper)
+                                "duas" -> DuasScreen(dbHelper = dbHelper, initialCategory = duasCategory)
                                 "shrines" -> ShrinesScreen(
                                     remoteShrines = remoteShrines,
-                                    onOpenDuas = { currentRoute = "duas" }
+                                    onOpenDuas = {
+                                        duasCategory = "الزيارات"
+                                        currentRoute = "duas"
+                                    }
                                 )
                                 "media" -> MediaScreen()
                                 "notifications" -> NotificationsScreen(

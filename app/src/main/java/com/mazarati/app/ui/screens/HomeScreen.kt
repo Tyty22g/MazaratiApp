@@ -1,9 +1,12 @@
 package com.mazarati.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -16,11 +19,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mazarati.app.data.model.CityLocation
 import com.mazarati.app.prayer.PrayerTimeCalculator
+import com.mazarati.app.ui.theme.EmeraldDeep
 import com.mazarati.app.ui.theme.EmeraldPrimary
 import com.mazarati.app.ui.theme.EmeraldSecondary
 import com.mazarati.app.ui.theme.GoldAccent
@@ -31,232 +34,251 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     selectedCity: CityLocation,
+    todayEvent: String?,
+    showPrayerDetailInitially: Boolean = false,
     onCitySelected: (CityLocation) -> Unit,
     onNavigate: (String) -> Unit
 ) {
-    var selectedDayTab by remember { mutableStateOf(0) } // 0=اليوم, 1=غداً, 2=الأسبوع
-    val prayerTimes = remember(selectedCity, selectedDayTab) {
-        PrayerTimeCalculator.calculateForDayOffset(selectedCity, if (selectedDayTab == 1) 1 else 0)
+    var showPrayerDetail by remember(showPrayerDetailInitially) { mutableStateOf(showPrayerDetailInitially) }
+    var dayOffset by remember { mutableStateOf(0) }
+    val prayerTimes = remember(selectedCity, dayOffset) {
+        PrayerTimeCalculator.calculateForDayOffset(selectedCity, dayOffset)
     }
+    val nextPrayer = remember(prayerTimes) { PrayerTimeCalculator.getNextPrayer(prayerTimes) }
     var showCityDialog by remember { mutableStateOf(false) }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Prayer Times Hero Card
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-            ) {
-                Box(
+    if (showPrayerDetail) {
+        BackHandler { showPrayerDetail = false }
+        val cal = remember(dayOffset) { Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, dayOffset) } }
+        val dateStr = remember(dayOffset) { SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ar")).format(cal.time) }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { showPrayerDetail = false }) {
+                        Icon(Icons.Rounded.ArrowForward, contentDescription = "رجوع")
+                    }
+                    Text("مواقيت الصلاة", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                }
+            }
+
+            // City Bar
+            item {
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(EmeraldPrimary, EmeraldSecondary)
-                            )
-                        )
-                        .padding(20.dp)
+                        .clickable { showCityDialog = true },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.LocationOn, null, tint = EmeraldPrimary)
+                            Spacer(Modifier.width(10.dp))
+                            Text(selectedCity.nameAr, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        }
+                        Icon(Icons.Rounded.EditLocationAlt, null, tint = EmeraldPrimary)
+                    }
+                }
+            }
+
+            // Day Navigator
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { dayOffset -= 1 }) {
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = "السابق")
+                    }
+                    Text(dateStr, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    IconButton(onClick = { dayOffset += 1 }) {
+                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "التالي")
+                    }
+                }
+            }
+
+            // Full Prayer Times Table (matching screenshot 1)
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        PrayerRowItem("صلاة الفجر", prayerTimes.fajr, Icons.Rounded.WbTwilight, true)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        PrayerRowItem("الشروق", prayerTimes.sunrise, Icons.Rounded.WbSunny, false)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        PrayerRowItem("صلاة الظهر", prayerTimes.dhuhr, Icons.Rounded.LightMode, true)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        PrayerRowItem("صلاة العصر", prayerTimes.asr, Icons.Rounded.BrightnessHigh, true)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        PrayerRowItem("الغروب", prayerTimes.sunset, Icons.Rounded.WbTwilight, false)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        PrayerRowItem("صلاة المغرب", prayerTimes.maghrib, Icons.Rounded.NightsStay, true)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        PrayerRowItem("صلاة العشاء", prayerTimes.isha, Icons.Rounded.Bedtime, true)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        PrayerRowItem("منتصف الليل", prayerTimes.midnight, Icons.Rounded.AutoAwesome, false)
+                    }
+                }
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Hero Card (matching screenshot 2)
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showPrayerDetail = true },
+                    shape = RoundedCornerShape(22.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Brush.verticalGradient(listOf(EmeraldDeep, EmeraldSecondary)))
+                            .padding(20.dp)
+                    ) {
+                        Column {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White.copy(alpha = 0.14f))
-                                    .clickable { showCityDialog = true }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.LocationOn,
-                                    contentDescription = null,
-                                    tint = GoldAccent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = selectedCity.nameAr,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.ArrowDropDown,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-
-                            IconButton(onClick = { onNavigate("notifications") }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = "الإعدادات",
-                                    tint = GoldAccent
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Day selector: اليوم / غداً / الأسبوع
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf("اليوم", "غداً", "هذا الأسبوع").forEachIndexed { idx, label ->
-                                val active = selectedDayTab == idx
-                                Surface(
-                                    color = if (active) GoldAccent else Color.White.copy(alpha = 0.12f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.clickable { selectedDayTab = idx }
-                                ) {
-                                    Text(
-                                        text = label,
-                                        color = if (active) EmeraldPrimary else Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        if (selectedDayTab < 2) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color.White.copy(alpha = 0.14f))
+                                        .clickable { showCityDialog = true }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
-                                    PrayerTimeItem("الفجر", prayerTimes.fajr)
-                                    PrayerTimeItem("الشروق", prayerTimes.sunrise)
-                                    PrayerTimeItem("الظهر", prayerTimes.dhuhr)
+                                    Icon(Icons.Rounded.LocationOn, null, tint = GoldAccent, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(selectedCity.nameAr, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Icon(Icons.Rounded.ArrowDropDown, null, tint = Color.White)
                                 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    PrayerTimeItem("العصر", prayerTimes.asr)
-                                    PrayerTimeItem("المغرب", prayerTimes.maghrib)
-                                    PrayerTimeItem("العشاء", prayerTimes.isha)
+
+                                TextButton(onClick = { showPrayerDetail = true }) {
+                                    Text("كل المواقيت", color = GoldAccent, fontWeight = FontWeight.Bold)
                                 }
                             }
-                        } else {
-                            // 7-day weekly schedule
-                            val dayFormat = remember { SimpleDateFormat("EEEE dd/MM", Locale("ar")) }
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                for (offset in 0..6) {
-                                    val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }
-                                    val res = PrayerTimeCalculator.calculate(selectedCity, cal)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color.White.copy(alpha = 0.08f))
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = dayFormat.format(cal.time),
-                                            color = GoldAccent,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "فجر ${res.fajr} | ظهر ${res.dhuhr} | مغرب ${res.maghrib}",
-                                            color = Color.White,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
+
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = "${nextPrayer.first} في ${selectedCity.nameAr}",
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontSize = 15.sp
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = nextPrayer.second,
+                                color = Color.White,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Spacer(Modifier.height(14.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                MiniPrayerChip("الفجر", prayerTimes.fajr)
+                                MiniPrayerChip("الظهر", prayerTimes.dhuhr)
+                                MiniPrayerChip("العصر", prayerTimes.asr)
+                                MiniPrayerChip("المغرب", prayerTimes.maghrib)
                             }
                         }
                     }
                 }
             }
-        }
 
-        // Section Title
-        item {
-            Text(
-                text = "الأقسام الرئيسية",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-        }
+            // Quick Strip (matching screenshot 2)
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QuickPill("القرآن الكريم", Icons.Rounded.MenuBook) { onNavigate("quran") }
+                    QuickPill("الأدعية", Icons.Rounded.AutoStories) { onNavigate("duas") }
+                    QuickPill("مزاراتنا", Icons.Rounded.Mosque) { onNavigate("shrines") }
+                    QuickPill("البث المباشر", Icons.Rounded.LiveTv) { onNavigate("media") }
+                    QuickPill("الأقسام", Icons.Rounded.GridView) { onNavigate("sections") }
+                }
+            }
 
-        // Quick Access Grid (2 columns x 3 rows)
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    QuickActionCard(
-                        title = "القرآن الكريم",
-                        subtitle = "114 سورة كاملة",
-                        icon = Icons.Rounded.MenuBook,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onNavigate("quran") }
-                    )
-                    QuickActionCard(
-                        title = "الأدعية والزيارات",
-                        subtitle = "مكتبة مقسمة",
-                        icon = Icons.Rounded.AutoStories,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onNavigate("duas") }
-                    )
+            // Event of the Day (from database.db calendar_events)
+            if (!todayEvent.isNullOrBlank()) {
+                item {
+                    Text("الأنشطة والأحداث", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(EmeraldPrimary.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Event, null, tint = EmeraldPrimary)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("حدث في مثل هذا اليوم", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Spacer(Modifier.height(4.dp))
+                                Text(todayEvent, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    QuickActionCard(
-                        title = "مزاراتنا",
-                        subtitle = "العتبات والمراقد",
-                        icon = Icons.Rounded.Mosque,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onNavigate("shrines") }
-                    )
-                    QuickActionCard(
-                        title = "البث المباشر",
-                        subtitle = "بثوث العتبات",
-                        icon = Icons.Rounded.LiveTv,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onNavigate("media") }
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    QuickActionCard(
-                        title = "فيديوهات يوتيوب",
-                        subtitle = "أحدث الإصدارات",
-                        icon = Icons.Rounded.PlayCircle,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onNavigate("media") }
-                    )
-                    QuickActionCard(
-                        title = "الإعدادات والأذان",
-                        subtitle = "الثيم والصوت",
-                        icon = Icons.Rounded.Tune,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onNavigate("notifications") }
-                    )
+            }
+
+            // Main Cards
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HomeFeatureCard("مزاراتنا", "العتبات والمراقد", Icons.Rounded.Mosque, Modifier.weight(1f)) { onNavigate("shrines") }
+                        HomeFeatureCard("البثوث والميديا", "بث مباشر ويوتيوب", Icons.Rounded.LiveTv, Modifier.weight(1f)) { onNavigate("media") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HomeFeatureCard("العبادات والأعمال", "أدعية وزيارات مقسمة", Icons.Rounded.AutoStories, Modifier.weight(1f)) { onNavigate("sections") }
+                        HomeFeatureCard("الإعدادات والأذان", "الثيم وصوت المؤذن", Icons.Rounded.Settings, Modifier.weight(1f)) { onNavigate("notifications") }
+                    }
                 }
             }
         }
@@ -280,13 +302,8 @@ fun HomeScreen(
                                 .padding(vertical = 12.dp, horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocationCity,
-                                contentDescription = null,
-                                tint = EmeraldPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Icon(Icons.Rounded.LocationCity, null, tint = EmeraldPrimary, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
                             Text(
                                 text = city.nameAr,
                                 fontWeight = if (city.nameAr == selectedCity.nameAr) FontWeight.Bold else FontWeight.Normal
@@ -296,87 +313,78 @@ fun HomeScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showCityDialog = false }) {
-                    Text("إغلاق")
-                }
+                TextButton(onClick = { showCityDialog = false }) { Text("إغلاق") }
             }
         )
     }
 }
 
 @Composable
-private fun PrayerTimeItem(name: String, time: String) {
+private fun PrayerRowItem(name: String, time: String, icon: ImageVector, hasBell: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(time, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            if (hasBell) {
+                Spacer(Modifier.width(10.dp))
+                Icon(Icons.Rounded.NotificationsActive, null, tint = EmeraldPrimary, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPrayerChip(name: String, time: String) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .background(Color.White.copy(alpha = 0.1f))
+            .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        Text(
-            text = name,
-            color = Color.White.copy(alpha = 0.85f),
-            fontSize = 12.sp
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = time,
-            color = GoldAccent,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp
-        )
+        Text(name, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+        Text(time, color = GoldAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
     }
 }
 
 @Composable
-private fun QuickActionCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
+private fun QuickPill(title: String, icon: ImageVector, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, tint = EmeraldPrimary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun HomeFeatureCard(title: String, sub: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     Card(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(EmeraldPrimary.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = EmeraldPrimary,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = title,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+        Column(modifier = Modifier.padding(16.dp)) {
+            Icon(icon, null, tint = EmeraldPrimary, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.height(10.dp))
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
